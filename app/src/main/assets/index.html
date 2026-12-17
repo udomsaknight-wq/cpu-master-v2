@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CPU Master – Real-Time Device Monitor</title>
+<style>
+:root{
+  --bg:#eef1f5;--card:#ffffff;--tx:#17202e;--mut:#64748b;--ln:#e2e8f0;
+  --cool:#0284c7;--ok:#16a34a;--warm:#d97706;--hot:#dc2626;--hd:#ffffff;
+  --accent-bg:rgba(2,132,199,.12);--danger-bg:rgba(220,38,38,.12);
+  --shadow:0 2px 10px rgba(15,23,42,.05);
+}
+:root[data-theme="dark"]{
+  --bg:#0f141b;--card:#18202c;--tx:#edf2f7;--mut:#8b9bb0;--ln:#263244;
+  --cool:#38bdf8;--ok:#4ade80;--warm:#fbbf24;--hot:#f87171;--hd:#151c26;
+  --accent-bg:rgba(56,189,248,.14);--danger-bg:rgba(248,113,113,.16);
+  --shadow:0 4px 16px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--tx);
+  font-family:"Noto Sans Thai","Sarabun",system-ui,-apple-system,sans-serif;
+  font-size:15px;line-height:1.5;min-height:100vh;
+  transition:background .25s,color .25s;
+}
+.app{max-width:480px;margin:0 auto;padding:14px 14px 92px}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.brand h1{font-size:20px;margin:0 0 2px;font-weight:800;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);display:inline-block;box-shadow:0 0 8px var(--ok)}
+.dot.hot{background:var(--hot);box-shadow:0 0 10px var(--hot);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.25)}}
+.sub{color:var(--mut);font-size:12px;margin:0}
+.theme-btn{
+  border:1px solid var(--ln);background:var(--card);color:var(--tx);
+  border-radius:12px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;box-shadow:var(--shadow);cursor:pointer;
+}
+.card{
+  background:var(--card);border:1px solid var(--ln);border-radius:16px;
+  padding:14px;margin-bottom:12px;box-shadow:var(--shadow);
+}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px}
+.card h2{font-size:13.5px;margin:0 0 10px;font-weight:700;color:var(--mut)}
+.card-head h2{margin:0}
+.hero{display:flex;align-items:center;gap:16px}
+.big{font-size:32px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.lbl{color:var(--mut);font-size:12.5px}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;
+  padding:3px 9px;border-radius:999px;margin-top:6px;
+}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ln)}
+.row:first-of-type{border-top:0;padding-top:2px}
+.row:last-of-type{padding-bottom:2px}
+.bar{height:8px;border-radius:999px;background:var(--ln);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;border-radius:999px;transition:width .5s ease,background .35s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.core{padding:9px 11px;border:1px solid var(--ln);border-radius:12px;background:rgba(128,128,128,.04)}
+.core-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.core b{font-variant-numeric:tabular-nums;font-size:13px}
+.thermo{
+  height:14px;border-radius:999px;
+  background:linear-gradient(90deg,var(--cool),var(--ok),var(--warm),var(--hot));
+  position:relative;margin:10px 0 6px;
+}
+.thermo i{
+  position:absolute;top:-4px;width:7px;height:22px;border-radius:4px;
+  background:var(--tx);border:2px solid var(--card);
+  transition:left .5s ease;transform:translateX(-3.5px);
+}
+.scale{display:flex;justify-content:space-between;color:var(--mut);font-size:11.5px;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{
+  width:100%;border:0;border-radius:14px;padding:13px 16px;font-weight:700;font-size:15.5px;
+  background:var(--cool);color:#04141c;
+}
+.btn:disabled{opacity:.6}
+.sm{
+  border:1px solid var(--ln);background:transparent;border-radius:10px;
+  padding:5px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;
+}
+.sm.primary{border-color:var(--cool);background:var(--accent-bg);color:var(--cool)}
+.warn{
+  background:var(--hot);color:#fff;border-radius:14px;padding:11px 12px;margin-bottom:12px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;font-weight:700;
+}
+.note{font-size:12px;color:var(--mut);margin:8px 0 0}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--ln)}
+.tg:first-of-type{border-top:0;padding-top:2px}
+input[type=range]{width:100%;accent-color:var(--cool);margin-top:6px}
+nav{
+  position:fixed;left:0;right:0;bottom:0;background:var(--hd);
+  border-top:1px solid var(--ln);display:flex;justify-content:center;z-index:20;
+}
+nav div{display:flex;width:100%;max-width:480px}
+nav button{
+  flex:1;border:0;background:none;padding:10px 4px 9px;color:var(--mut);
+  font-size:11.5px;font-weight:500;
+}
+nav button[aria-current="true"]{color:var(--cool);font-weight:700}
+nav svg{display:block;margin:0 auto 3px}
+.toast{
+  position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(8px);
+  background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:999px;
+  font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;
+  pointer-events:none;z-index:30;max-width:90vw;text-align:center;
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1><span class="dot" id="dot"></span>CPU Master</h1>
+      <p class="sub" id="src">กำลังเชื่อมต่อเซ็นเซอร์อุปกรณ์…</p>
+    </div>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="สลับโหมดมืด/สว่าง"></button>
+  </div>
+  <div id="v"><div class="card"><p class="lbl">กำลังอ่านข้อมูลจริงจากฮาร์ดแวร์…</p></div></div>
+</div>
+<nav><div id="nav"></div></nav>
+<div class="toast" id="t" role="status" aria-live="polite"></div>
+
+<script>
+const hasNative = typeof window.AndroidBridge !== 'undefined';
+const S = {
+  tab: 'cpu',
+  data: null,
+  cpuHist: [],
+  batTempHist: [],
+  thr: hasNative ? window.AndroidBridge.getAlertThreshold() : 44,
+  boosting: false,
+  lastAlertTs: 0
+};
+
+const $ = s => document.querySelector(s);
+const col = p => p < 55 ? 'var(--ok)' : p < 80 ? 'var(--warm)' : 'var(--hot)';
+const tcol = t => t == null ? 'var(--mut)' : t < 37 ? 'var(--cool)' : t < 41 ? 'var(--ok)' : t < 45 ? 'var(--warm)' : 'var(--hot)';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function setTheme(mode){
+  document.documentElement.setAttribute('data-theme', mode);
+  try { localStorage.setItem('cpumaster_theme', mode); } catch(e){}
+  if(hasNative && window.AndroidBridge.setThemeBars){
+    window.AndroidBridge.setThemeBars(mode === 'dark');
+  }
+  const btn = $('#themeBtn');
+  if(btn){
+    btn.innerHTML = mode === 'dark'
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  }
+}
+function toggleTheme(){
+  setTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark');
+}
+
+const ring = (p, c, txt, sub) => `
+<svg width="118" height="118" viewBox="0 0 120 120" style="flex-shrink:0">
+  <circle cx="60" cy="60" r="51" fill="none" stroke="var(--ln)" stroke-width="10"/>
+  <circle cx="60" cy="60" r="51" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"
+    stroke-dasharray="${(3.204 * Math.max(0, Math.min(100, p || 0))).toFixed(1)} 321"
+    transform="rotate(-90 60 60)" style="transition:stroke-dasharray .45s ease,stroke .35s"/>
+  <text x="60" y="61" text-anchor="middle" font-size="24" font-weight="800" fill="var(--tx)">${esc(txt)}</text>
+  <text x="60" y="79" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(sub)}</text>
+</svg>`;
+
+const spark = (arr, c, mx) => {
+  const w = 300, h = 64;
+  if(!arr.length) return '<p class="lbl">กำลังเก็บข้อมูลเรียลไทม์…</p>';
+  const a = arr.length === 1 ? [arr[0], arr[0]] : arr;
+  const pts = a.map((v, i) => {
+    const x = (i / (a.length - 1)) * w;
+    const y = h - Math.max(2, Math.min(h - 2, (v / mx) * (h - 6) + 3));
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="64" preserveAspectRatio="none">
+    <polygon points="0,${h} ${pts} ${w},${h}" fill="${c}" fill-opacity="0.12"/>
+    <polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>`;
+};
+
+const bar = (p, c) => `<div class="bar"><i style="width:${Math.max(2, Math.min(100, p || 0)).toFixed(1)}%;background:${c}"></i></div>`;
+
+let toastTimer;
+function toast(m){
+  const t = $('#t');
+  t.textContent = m;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function fmtUptime(sec){
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d > 0 ? `${d} วัน ${h} ชม. ${m} น.` : `${h} ชม. ${m} น.`;
+}
+
+function fmtMinutes(min){
+  if(min == null) return 'กำลังคำนวณ…';
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h > 0 ? `${h} ชม. ${m} น.` : `${m} นาที`;
+}
+
+window.onNativeTelemetry = function(d){
+  S.data = d;
+  if(d.cpu && d.cpu.usagePct != null){
+    S.cpuHist.push(d.cpu.usagePct);
+    if(S.cpuHist.length > 60) S.cpuHist.shift();
+  }
+  if(d.battery && d.battery.tempC != null){
+    S.batTempHist.push(Math.max(0, d.battery.tempC - 20));
+    if(S.batTempHist.length > 60) S.batTempHist.shift();
+  }
+
+  const effectiveTemp = d.cpu && d.cpu.tempC != null ? d.cpu.tempC : (d.battery ? d.battery.tempC : null);
+  const isHot = effectiveTemp != null && effectiveTemp >= S.thr;
+  const dot = $('#dot');
+  if(dot) dot.className = isHot ? 'dot hot' : 'dot';
+
+  if(isHot && hasNative && Date.now() - S.lastAlertTs > 30000){
+    S.lastAlertTs = Date.now();
+    window.AndroidBridge.vibrateAlert();
+  }
+
+  if(d.device){
+    $('#src').textContent = `${d.device.brand} ${d.device.model} • ข้อมูลจริงเรียลไทม์`;
+  }
+  draw_();
+};
+
+const V = {
+  cpu(d){
+    const c = d.cpu;
+    const temp = c.tempC != null ? c.tempC : d.battery.tempC;
+    const tempLabel = c.tempC != null ? 'อุณหภูมิ CPU จริง' : 'อุณหภูมิเครื่อง (เซ็นเซอร์แบต)';
+    const tc = tcol(temp);
+    const usage = c.usagePct;
+    return `
+      <div class="card hero">
+        ${ring(usage ?? 0, usage != null ? col(usage) : 'var(--mut)', usage != null ? usage + '%' : '—', 'โหลด CPU')}
+        <div>
+          <div class="big" style="color:${tc}">${temp != null ? temp.toFixed(1) + '°C' : '—'}</div>
+          <div class="lbl">${tempLabel}</div>
+          <span class="badge" style="color:${tc};background:rgba(128,128,128,.12)">ความร้อนระบบ: ${esc(c.thermalStatusText)}</span>
+          <div class="lbl" style="margin-top:6px">${c.coreCount} แกน • ${c.avgGhz != null ? c.avgGhz.toFixed(2) + ' GHz เฉลี่ย' : 'ระบบจำกัดสิทธิ์อ่านความถี่'}</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>ระดับความร้อนเรียลไทม์</h2><b style="color:${tc};font-size:13px">${temp != null ? temp.toFixed(1) + '°C' : '—'}</b></div>
+        <div class="thermo"><i style="left:${temp != null ? Math.max(0, Math.min(100, (temp - 28) / 24 * 100)) : 0}%"></i></div>
+        <div class="scale"><span>28°</span><span>34°</span><span>40°</span><span>46°</span><span>52°+</span></div>
+        <p class="note">แหล่งข้อมูลโหลด CPU: ${esc(c.usageSource)}</p>
+      </div>
+      <div class="card">
+        <h2>กราฟโหลด CPU ย้อนหลัง (60 วินาทีล่าสุด)</h2>
+        ${spark(S.cpuHist, 'var(--cool)', 100)}
+      </div>
+      <div class="card">
+        <h2>ความถี่รายแกนจริง (${c.coreCount} Cores)</h2>
+        <div class="grid">
+          ${c.cores.map(core => `
+            <div class="core">
+              <div class="core-top">
+                <span class="lbl">แกน ${core.index}</span>
+                <b>${core.readable ? core.curMhz + ' MHz' : (core.online ? 'จำกัดสิทธิ์' : 'พักงาน')}</b>
+              </div>
+              ${core.readable ? bar(core.usagePct, col(core.usagePct)) : '<div class="lbl" style="font-size:11px">อ่านค่าไม่ได้บนรุ่นนี้</div>'}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <h2>ข้อมูลฮาร์ดแวร์อุปกรณ์จริง</h2>
+        <div class="row"><span>รุ่นอุปกรณ์</span><b>${esc(d.device.brand)} ${esc(d.device.model)}</b></div>
+        <div class="row"><span>ชิปเซ็ต / Hardware</span><b>${esc(d.device.soc)}</b></div>
+        <div class="row"><span>ระบบปฏิบัติการ</span><b>Android ${esc(d.device.androidVersion)} (API ${d.device.sdkInt})</b></div>
+        <div class="row"><span>สถาปัตยกรรม</span><b>${esc(d.device.abi)}</b></div>
+        <div class="row"><span>เปิดเครื่องต่อเนื่อง</span><b>${fmtUptime(d.device.uptimeSec)}</b></div>
+      </div>`;
+  },
+
+  bat(d){
+    const b = d.battery;
+    const bcol = b.levelPct > 40 ? 'var(--ok)' : b.levelPct > 20 ? 'var(--warm)' : 'var(--hot)';
+    return `
+      <div class="card hero">
+        ${ring(b.levelPct, bcol, b.levelPct + '%', b.isCharging ? 'กำลังชาร์จ' : 'ใช้แบต')}
+        <div>
+          <div class="big" style="font-size:25px">${b.estMinutes != null ? fmtMinutes(b.estMinutes) : (b.isCharging ? 'กำลังชาร์จ' : '—')}</div>
+          <div class="lbl" style="margin-top:4px">${b.isCharging ? 'เวลาประมาณจนเต็ม' : 'คาดว่าใช้ได้อีก'}</div>
+          <span class="badge" style="color:${bcol};background:rgba(128,128,128,.12)">${esc(b.plugText)}</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>ข้อมูลแบตเตอรี่จริงจากเซ็นเซอร์</h2>
+        <div class="row"><span>อุณหภูมิแบตเตอรี่</span><b style="color:${tcol(b.tempC)}">${b.tempC != null ? b.tempC.toFixed(1) + '°C' : '—'}</b></div>
+        <div class="row"><span>แรงดันไฟฟ้า</span><b>${b.voltageV != null ? b.voltageV.toFixed(2) + ' V' : '—'}</b></div>
+        <div class="row"><span>กระแสไฟเรียลไทม์</span><b>${b.currentMa != null ? b.currentMa + ' mA' : '—'}</b></div>
+        <div class="row"><span>กำลังไฟฟ้า</span><b>${b.powerW != null ? b.powerW.toFixed(2) + ' W' : '—'}</b></div>
+        <div class="row"><span>ประจุคงเหลือ</span><b>${b.remainingMah != null ? b.remainingMah + ' mAh' : '—'}</b></div>
+        <div class="row"><span>สุขภาพแบตเตอรี่</span><b style="color:${b.healthGood ? 'var(--ok)' : 'var(--warm)'}">${esc(b.healthText)}</b></div>
+        <div class="row"><span>ชนิดแบตเตอรี่</span><b>${esc(b.technology)}</b></div>
+      </div>
+      <div class="card">
+        <h2>กราฟอุณหภูมิแบตเตอรี่เรียลไทม์</h2>
+        ${spark(S.batTempHist, 'var(--warm)', 32)}
+      </div>`;
+  },
+
+  mem(d){
+    const m = d.memory, st = d.storage, apps = d.apps;
+    return `
+      <div class="card">
+        <h2>หน่วยความจำ RAM จริง</h2>
+        <div class="row" style="border:0;padding-top:0">
+          <b>ใช้ไป ${m.usedGb.toFixed(2)} / ${m.totalGb.toFixed(2)} GB</b>
+          <span class="lbl">ว่าง ${m.availGb.toFixed(2)} GB (${m.usedPct}%)</span>
+        </div>
+        ${bar(m.usedPct, col(m.usedPct))}
+        ${m.lowMemory ? '<p class="note" style="color:var(--hot)">ระบบแจ้งเตือนหน่วยความจำเหลือน้อย</p>' : ''}
+      </div>
+      <div class="card">
+        <h2>พื้นที่เก็บข้อมูลภายในจริง</h2>
+        <div class="row" style="border:0;padding-top:0">
+          <b>ใช้ไป ${st.usedGb.toFixed(1)} / ${st.totalGb.toFixed(1)} GB</b>
+          <span class="lbl">ว่าง ${st.availGb.toFixed(1)} GB (${st.usedPct}%)</span>
+        </div>
+        ${bar(st.usedPct, col(st.usedPct))}
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>แอปที่ใช้งานล่าสุด (24 ชม.)</h2>
+          ${apps.permissionGranted ? `<span class="lbl">${apps.items.length} แอป</span>` : ''}
+        </div>
+        ${!apps.permissionGranted ? `
+          <p class="lbl" style="margin:0 0 10px">Android ต้องได้รับอนุญาตสิทธิ์ "เข้าถึงการใช้งานแอป" (Usage Access) เพื่ออ่านรายชื่อแอปจริงบนเครื่อง</p>
+          <button class="btn" onclick="openUsagePerm()">อนุญาตสิทธิ์ดูรายการแอปจริง</button>
+        ` : (apps.items.length ? apps.items.map(a => `
+          <div class="row">
+            <div style="min-width:0;flex:1">
+              <b>${esc(a.name)}</b>
+              <div class="lbl">ใช้งานวันนี้ ${a.foregroundMin} นาที • ล่าสุด ${a.lastUsedAgoMin === 0 ? 'เมื่อสักครู่' : a.lastUsedAgoMin + ' นาทีที่แล้ว'}</div>
+            </div>
+            <button class="sm" onclick="manageApp('${esc(a.packageName)}')">จัดการแอป</button>
+          </div>
+        `).join('') : '<p class="lbl">ยังไม่พบประวัติการใช้งานแอปใน 24 ชั่วโมงที่ผ่านมา</p>')}
+      </div>`;
+  },
+
+  tool(d){
+    return `
+      <div class="card">
+        <h2>จัดการหน่วยความจำจริง</h2>
+        <button class="btn" onclick="doBoost()" ${S.boosting ? 'disabled' : ''}>
+          ${S.boosting ? 'กำลังล้างหน่วยความจำ…' : 'ล้างแคชและคืน RAM'}
+        </button>
+        <p class="note">สั่งปิดโพรเซสเบื้องหลังที่ไม่จำเป็นและวัดปริมาณ RAM ที่ได้คืนจริงจากระบบ Android</p>
+      </div>
+      <div class="card">
+        <h2>ตั้งค่าและระบบจริง</h2>
+        <div class="tg">
+          <div>
+            <div>โหมดประหยัดแบตเตอรี่ของเครื่อง</div>
+            <div class="lbl">สถานะปัจจุบัน: <b>${d.device.powerSaveMode ? 'เปิดอยู่' : 'ปิดอยู่'}</b></div>
+          </div>
+          <button class="sm primary" onclick="openPowerSave()">ตั้งค่าระบบ</button>
+        </div>
+        <div class="tg" style="display:block">
+          <div style="display:flex;justify-content:space-between">
+            <span>แจ้งเตือนเมื่อเครื่องร้อนเกิน</span>
+            <b id="thrVal">${S.thr}°C</b>
+          </div>
+          <input type="range" min="36" max="58" value="${S.thr}"
+            oninput="updateThr(+this.value)" aria-label="อุณหภูมิที่ให้เตือน">
+          <p class="note">เครื่องจะขึ้นแถบเตือนและสั่นเตือนเมื่ออุณหภูมิจริงถึงเกณฑ์ที่ตั้งไว้</p>
+        </div>
+        <div class="tg">
+          <div>
+            <div>สิทธิ์อ่านรายการแอป (Usage Access)</div>
+            <div class="lbl">สถานะ: <b>${d.apps.permissionGranted ? 'อนุญาตแล้ว' : 'ยังไม่ได้อนุญาต'}</b></div>
+          </div>
+          <button class="sm" onclick="openUsagePerm()">จัดการสิทธิ์</button>
+        </div>
+      </div>`;
+  }
+};
+
+function draw_(){
+  if(!S.data) return;
+  if(document.activeElement && document.activeElement.type === 'range') return;
+  const v = $('#v');
+  const y = window.scrollY;
+  const t = S.data.cpu.tempC != null ? S.data.cpu.tempC : S.data.battery.tempC;
+  const warnHtml = (t != null && t >= S.thr)
+    ? `<div class="warn" role="alert"><span>อุณหภูมิจริง ${t.toFixed(1)}°C ถึงเกณฑ์เตือน (${S.thr}°C) — แนะนำพักการใช้งาน</span></div>`
+    : '';
+  v.innerHTML = warnHtml + V[S.tab](S.data);
+  window.scrollTo(0, y);
+}
+
+const ic = {
+  cpu:'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 7h10v10H7z',
+  bat:'M5 8h12v8H5zM17 10.5h2v3h-2',
+  mem:'M4 7h16v10H4zM8 7v10M12 7v10M16 7v10',
+  tool:'M12 3l2.2 5.2 5.6.8-4.1 3.9 1 5.6-4.7-2.6-4.7 2.6 1-5.6-4.1-3.9 5.6-.8z'
+};
+const tabs = [['cpu','CPU'],['bat','แบตเตอรี่'],['mem','หน่วยความจำ'],['tool','เครื่องมือ']];
+
+function nav(){
+  $('#nav').innerHTML = tabs.map(([k, n]) => `
+    <button onclick="S.tab='${k}';nav();draw_()" ${S.tab === k ? 'aria-current="true"' : ''}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+        <path d="${ic[k]}"/>
+      </svg>${n}
+    </button>
+  `).join('');
+}
+
+function updateThr(val){
+  S.thr = val;
+  const el = document.getElementById('thrVal');
+  if(el) el.textContent = val + '°C';
+  if(hasNative) window.AndroidBridge.setAlertThreshold(val);
+}
+
+function doBoost(){
+  if(!hasNative) return;
+  S.boosting = true;
+  draw_();
+  setTimeout(() => {
+    try {
+      const r = JSON.parse(window.AndroidBridge.boostMemory());
+      if(r.freedMb > 0){
+        toast(`คืน RAM จริง ${r.freedMb} MB (ว่าง ${r.availGbAfter} GB)`);
+      } else {
+        toast(`ตรวจสอบแล้ว ${r.attemptedApps} แอป • ระบบจัดการ RAM เหมาะสมแล้ว`);
+      }
+    } catch(e){
+      toast('ไม่สามารถล้างหน่วยความจำได้');
+    }
+    S.boosting = false;
+    draw_();
+  }, 400);
+}
+
+function openUsagePerm(){ if(hasNative) window.AndroidBridge.openUsageAccessSettings(); }
+function manageApp(pkg){ if(hasNative) window.AndroidBridge.openAppDetails(pkg); }
+function openPowerSave(){ if(hasNative) window.AndroidBridge.openBatterySaverSettings(); }
+
+let savedTheme = 'dark';
+try { savedTheme = localStorage.getItem('cpumaster_theme') || 'dark'; } catch(e){}
+setTheme(savedTheme);
+nav();
+
+if(hasNative){
+  try {
+    const snap = JSON.parse(window.AndroidBridge.getSnapshot());
+    window.onNativeTelemetry(snap);
+  } catch(e){}
+} else {
+  $('#src').textContent = 'ต้องติดตั้งผ่านไฟล์ APK เพื่ออ่านเซ็นเซอร์จริง';
+  $('#v').innerHTML = '<div class="card"><h2>โหมดเบราว์เซอร์</h2><p class="lbl">ไฟล์นี้เชื่อมกับ Android Native Bridge เพื่ออ่านค่าฮาร์ดแวร์จริงแบบเรียลไทม์ กรุณาคอมไพล์เป็นไฟล์ APK และติดตั้งลงมือถือ Android ครับ</p></div>';
+}
+</script>
+</body>
+</html>
